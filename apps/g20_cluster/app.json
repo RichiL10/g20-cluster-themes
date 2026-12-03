@@ -2,7 +2,7 @@
   "id": "g20_cluster",
   "title": "G20 Cluster",
   "description": "G20 Cluster: the M view look on a G20 3 Series (Live Cockpit Professional) with the phone's map between the scales, cruise control, the camera's speed limit, tyres, coolant, the board computer's average consumption with a chart of the last 20 km, turbo and G-meter in Sport; colours follow the drive mode. Built on bimmer-lab's Cluster Themes (MIT).",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "vendor": "custom",
   "loggingId": "G20C",
   "autostart": true,
@@ -103,6 +103,16 @@
         "TrafficSignRecognition"
       ],
       "_optional": "the speed limit the front camera reads ({{limit}})"
+    },
+    "de.bmw.infotainment.displaydataserver.DisplayDataServer": {
+      "_optional": "cruise control on cars that fill the older display data",
+      "functionalLibraryData": "rs"
+    },
+    "de.bmw.dass.driverassistanceapplications.StatusDisplayXADAndSpeed": {
+      "_instances": "*",
+      "_optional": "cruise control and ACC candidates, logged to cruise-log.txt",
+      "statusDisplaySpeed": "s",
+      "statusDisplayXAD": "s"
     }
   },
   "screens": [

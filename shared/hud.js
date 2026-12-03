@@ -788,12 +788,21 @@ class HudApp {
                 },
                 // G20 Cluster: the board computer's trip 1 average consumption (tenths, in the unit the board computer
                 // shows; only l/100 km is used) and its trip distance (km); 65535 = none
-                statusBordcomputerAverage: (v) => this._consAvgFeed(v),
-                statusBordcomputerTravelData: (v) => this._tripFeed(v),
+                statusBordcomputerAverage: (v) => { this._cruiseLog('BCAverage', v); this._consAvgFeed(v); },
+                statusBordcomputerTravelData: (v) => { this._cruiseLog('BCTravel', v); this._tripFeed(v); },
             },
             // G20 Cluster: cruise control as the factory cluster shows it: its set speed and whether it regulates
             'de.bmw.infotainment.displaydata.DisplayDataServer2': {
-                functionalLibraryData: (v) => this._cruiseFeed(v),
+                functionalLibraryData: (v) => { this._cruiseLog('DDS2', v); this._cruiseFeed(v); },
+            },
+            // G20 Cluster: the older display data (cars that fill cruiseCtrlSpeedHUD here instead, as idv7lol reads it)
+            'de.bmw.infotainment.displaydataserver.DisplayDataServer': {
+                functionalLibraryData: (v) => { this._cruiseLog('DDS', v); this._cruiseHudFeed(v); },
+            },
+            // G20 Cluster: driver assistance's speed display (Zeiger's cruise probe): logged only until its fields are known
+            'de.bmw.dass.driverassistanceapplications.StatusDisplayXADAndSpeed': {
+                statusDisplaySpeed: (v) => this._cruiseLog('XADSpeed', v),
+                statusDisplayXAD: (v) => this._cruiseLog('XAD', v),
             },
             // G20 Cluster: the speed limit the front camera reads (broadcast), in 5 km/h steps; 0 / 254 / 255 = no sign
             'de.bmw.dass.TrafficSignRecognition': {
@@ -948,7 +957,37 @@ class HudApp {
         if (!s || typeof s !== 'object') { this.cruise = null; return; }
         const c = enumNum(s.ldmSetSpeedColour, { OFF: 0, ACTIVE_GREEN: 1, INACTIVE_GREY: 2 });
         const sp = s.ldmSetSpeedValue;
+        if (isNum(c)) this.cruiseFrom2 = true;        // this car fills DisplayDataServer2: the older one is not used
         this.cruise = isNum(c) && c > 0 && c <= 2 ? { active: c === 1, speed: isNum(sp) && sp > 0 && sp < 400 ? sp : null } : null;
+    }
+
+    /**
+     * G20 Cluster: the older DisplayDataServer.functionalLibraryData: ldmSymColor 1 regulating, 2 over the set speed,
+     * 3 standby, 0 off; cruiseCtrlSpeedHUD the set speed. Used only while DisplayDataServer2 gave no cruise state.
+     */
+    _cruiseHudFeed(v) {
+        if (this.cruiseFrom2) return;
+        const c = enumNum(memberOf(v, 'ldmSymColor'), { LDM_OFF: 0, LDM_ACTIVE: 1, LDM_UEBERTRETEN: 2, LDM_STANDBY: 3, LDM_CRITICAL: 4, LDM_BRAKE_ONLY: 5 });
+        const sp = memberOf(v, 'cruiseCtrlSpeedHUD');
+        this.cruise = isNum(c) && c > 0 && c <= 5 ? { active: c === 1 || c === 2, speed: isNum(sp) && sp > 0 && sp < 400 ? sp : null } : null;
+    }
+
+    /**
+     * G20 Cluster: every new value of the cruise candidates goes to <data>/cruise-log.txt (and the app log), so a drive
+     * with the cruise control on shows which interface carries it. At most 300 lines a run, each value once.
+     */
+    _cruiseLog(src, v) {
+        let s;
+        try { s = JSON.stringify(v); } catch (e) { s = String(v); }
+        s = String(s).slice(0, 600);
+        this.cruiseSeen = this.cruiseSeen || {};
+        if (this.cruiseSeen[src] === s) return;
+        this.cruiseSeen[src] = s;
+        this.cruiseLines = (this.cruiseLines || 0) + 1;
+        if (this.cruiseLines > 300) return;
+        const line = new Date().toISOString() + ' ' + src + ' speed=' + this._raw('speed') + ' ' + s;
+        this.log.info('cruise raw: ' + line);
+        try { fs.appendFileSync(path.join(this.ctx.dataDir || '.', 'cruise-log.txt'), line + '\n'); } catch (e) { /* log only */ }
     }
 
     /** G20 Cluster: TrafficSignRecognition.presentClassLimitSpeed, in 5 km/h steps; 0 / 254 / 255 = no sign. */
