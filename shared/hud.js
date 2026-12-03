@@ -1944,8 +1944,11 @@ class HudApp {
                 const c = this.cruise || (this._g20Demo() ? { active: true, speed: 90 } : null);
                 return c && isNum(c.speed) ? String(Math.round(us ? c.speed * 0.621371 : c.speed)) : '';
             }
-            case 'cruiseLc': { const c = this.cruise || (this._g20Demo() ? { active: true } : null); return c ? (c.active ? 'cruise' : 'cruise pausa') : ''; }
-            case 'cruiseTxt': { const t = this._token('cruise'); return t ? t + ' ' + (us ? 'mph' : 'km/h') : ''; }
+            case 'cruiseLc': { const c = this.cruise || (this._g20Demo() ? { active: true } : null); return c ? 'cruise' : ''; }
+            case 'cruiseTxt': {         // the set speed, and "pausa" while cruise control waits (standby)
+                const c = this.cruise || (this._g20Demo() ? { active: true } : null), t = this._token('cruise');
+                return t ? t + ' ' + (us ? 'mph' : 'km/h') + (c && !c.active ? ' pausa' : '') : '';
+            }
             case 'limit': { const v = this._limitNow(); return isNum(v) ? String(Math.round(us ? v * 0.621371 : v)) : ''; }
             case 'ambient': {
                 const v = this._raw('ambient');
