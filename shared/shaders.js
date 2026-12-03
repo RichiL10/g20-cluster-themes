@@ -1438,6 +1438,7 @@ uniform float u_holeR;
 uniform vec4 u_panel;      // the dark panel's inner edge: its top point x, y and its point at the middle x, y
 uniform vec4 u_panelB;     // its bottom point x, y; z: how far inside the line the panel starts (0 = no panel)
 uniform float u_oval;      // > 0: the map window is an oval inside u_hole, feathered over this many px
+uniform vec3 u_band;       // the lit band's colour (layout "band"; BMW's light grey by default)
 
 const vec3 WHITE = vec3(0.92, 0.93, 0.95);
 const vec3 GREY = vec3(0.55, 0.57, 0.6);
@@ -1506,7 +1507,7 @@ void main() {
             float toward = 0.18 + 0.82 * exp(-(sv - s) / 320.0);
             float inward = pow(1.0 - sd / 100.0, 1.6);
             float lit = toward * inward * smoothstep(s0 - 6.0, s0 + 10.0, s);
-            c = put(c, vec3(0.86, 0.87, 0.9), lit * 0.8);
+            c = put(c, u_band, lit * 0.8);
             // red dots right behind the needle
             vec2 cell = mod(p, 6.0) - 3.0;
             float spot = cov(length(cell) - 1.4);
@@ -1757,4 +1758,65 @@ void main() {
 }
 `;
 
-module.exports = { shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH };
+// G20 Cluster's extras in one effect layer (GLSL ES 1.00), see-through except what it draws: the trip's average
+// consumption as a small bar chart (one bar per km driven, newest on the right, the last 20; u_vals right-aligned,
+// u_n of them real), a dashed line at the current average, and the speed limit ring (red, black inside) while the
+// camera reads a sign. The numbers are text widgets on top.
+const G20X = `precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform float u_vals[20];  // l/100 km per bar, right-aligned: the last u_n are real
+uniform float u_n;
+uniform vec4 u_bars;       // the chart's box x, y, w, h (layer px)
+uniform vec2 u_range;      // l/100 km at the bottom and at the top of the chart
+uniform float u_avg;       // the current average, for the dashed line (0 = none)
+uniform vec3 u_cBar;       // a bar under the average
+uniform vec3 u_cHigh;      // a bar over it
+uniform vec3 u_cLast;      // the newest bar
+uniform vec4 u_ring;       // the speed limit ring: centre x, y, radius, on (1) / off (0)
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+
+void main() {
+    vec2 p = v_uv * u_size;
+    vec4 o = vec4(0.0);
+    // the chart
+    if (u_n > 0.5 && p.x >= u_bars.x && p.x <= u_bars.x + u_bars.z && p.y >= u_bars.y && p.y <= u_bars.y + u_bars.w) {
+        float gap = 4.0;
+        float bw = (u_bars.z - gap * 19.0) / 20.0;
+        float lx = p.x - u_bars.x;
+        float idx = floor(lx / (bw + gap));
+        float inBar = step(lx - idx * (bw + gap), bw);
+        float yb = u_bars.y + u_bars.w;
+        for (int i = 0; i < 20; i++) {
+            if (abs(float(i) - idx) > 0.5) continue;
+            if (float(i) < 20.0 - u_n) break;
+            float v = u_vals[i];
+            float f = clamp((v - u_range.x) / max(u_range.y - u_range.x, 0.1), 0.04, 1.0);
+            float top = yb - f * u_bars.w;
+            if (inBar > 0.5 && p.y >= top) {
+                vec3 col = i == 19 ? u_cLast : (u_avg > 0.0 && v > u_avg ? u_cHigh : u_cBar);
+                o = vec4(col, 1.0);
+            }
+        }
+        // the dashed line at the current average
+        if (u_avg > 0.0) {
+            float fa = clamp((u_avg - u_range.x) / max(u_range.y - u_range.x, 0.1), 0.0, 1.0);
+            float ya = yb - fa * u_bars.w;
+            float dash = step(mod(lx, 12.0), 6.0);
+            float a = cov(abs(p.y - ya) - 0.9) * dash * 0.85;
+            o = mix(o, vec4(0.55, 0.57, 0.6, 1.0), a);
+        }
+    }
+    // the speed limit ring
+    if (u_ring.w > 0.5) {
+        float d = length(p - u_ring.xy);
+        if (d < u_ring.z - 4.0) o = vec4(0.0, 0.0, 0.0, 1.0);
+        float ring = cov(abs(d - u_ring.z + 2.0) - 2.8);
+        o = mix(o, vec4(0.95, 0.1, 0.12, 1.0), ring);
+    }
+    gl_FragColor = o;
+}
+`;
+
+module.exports = { shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, g20x: G20X };

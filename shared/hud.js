@@ -359,6 +359,26 @@ function mediaText(v) {
 /** Seconds as m:ss. */
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
+const CONS_BARS = 20;              // G20 Cluster: the consumption chart's bars (one a km, shaders.js g20x)
+const LIMIT_HOLD_MS = 120000;      // G20 Cluster: a speed limit sign is shown this long after the camera last sent it
+
+/** A member of a SOME/IP struct, at its top or one level down (the car nests some of them). */
+function memberOf(raw, name) {
+    if (!raw || typeof raw !== 'object') return undefined;
+    if (raw[name] !== undefined) return raw[name];
+    for (const k of Object.keys(raw)) {
+        const v = raw[k];
+        if (v && typeof v === 'object' && v[name] !== undefined) return v[name];
+    }
+    return undefined;
+}
+
+/** An enum the car sends as a number or as its name: the number, from `names` for a name. */
+function enumNum(v, names) {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string' && names[v.trim().toUpperCase()] !== undefined) return names[v.trim().toUpperCase()];
+    return null;
+}
 const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
 const TEST_FROM = 1500, TEST_CLIMB_MS = 2500, TEST_HOLD_MS = 1200;
@@ -741,6 +761,21 @@ class HudApp {
     }
 
     _setupVehicleData() {
+        // G20 Cluster: the board computer's average and trip, cruise control, the camera's speed limit, and the chart of
+        // the average sampled once a km (kept in <data>/consumption.json, so a restart keeps the bars)
+        this.consAvg = null;            // l/100 km, trip 1
+        this.tripKm = null;             // the board computer's trip distance, km
+        this.cruise = null;             // { active, speed } or null
+        this.limit = null;              // km/h, or null with no sign
+        this.limitAt = 0;
+        this.consFile = path.join(this.ctx.dataDir || '.', 'consumption.json');
+        this.consHist = [];             // l/100 km, oldest first, at most CONS_BARS
+        this.consKm = null;             // the trip km the last bar was taken at
+        try {
+            const j = JSON.parse(fs.readFileSync(this.consFile, 'utf8'));
+            if (Array.isArray(j.bars)) this.consHist = j.bars.filter(isNum).slice(-CONS_BARS);
+            if (isNum(j.km)) this.consKm = j.km;
+        } catch (e) { /* none yet */ }
         const extra = {
             // BMW's vehicle state, for the switch-off guard (vehicle_state.js)
             'de.bmw.infrastructure.VehicleCondition': { VehicleCondition: (v) => this.vstate.feed(v) },
@@ -751,6 +786,19 @@ class HudApp {
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
                     this.rangeKm = isNum(r) && r >= 0 && r < 4095 ? r : null;
                 },
+                // G20 Cluster: the board computer's trip 1 average consumption (tenths, in the unit the board computer
+                // shows; only l/100 km is used) and its trip distance (km); 65535 = none
+                statusBordcomputerAverage: (v) => this._consAvgFeed(v),
+                statusBordcomputerTravelData: (v) => this._tripFeed(v),
+            },
+            // G20 Cluster: cruise control as the factory cluster shows it: its set speed and whether it regulates
+            'de.bmw.infotainment.displaydata.DisplayDataServer2': {
+                functionalLibraryData: (v) => this._cruiseFeed(v),
+            },
+            // G20 Cluster: the speed limit the front camera reads (broadcast), in 5 km/h steps; 0 / 254 / 255 = no sign
+            'de.bmw.dass.TrafficSignRecognition': {
+                $instance: '1',
+                TrafficSignRecognition: (v) => this._limitFeed(v),
             },
             // tyre pressure and temperature per corner, in the car's own display units (_tyreBar / _tyreC).
             // The car never notifies these (BMW's own x_call only ever reads them), so they are polled.
@@ -851,6 +899,81 @@ class HudApp {
             redline: this.setting('redline'), shiftBefore: this.setting('shiftBefore'), coldGuard: this.setting('coldGuard'),
             mode: this.car.data().demo ? null : this.gradeMode || null,
         }), this.log);
+    }
+
+    /** G20 Cluster: KombiIF.statusBordcomputerAverage, trip 1's average (tenths of l/100 km; other units not used). */
+    _consAvgFeed(v) {
+        const raw = memberOf(v, 'consumptionAverage1BC1');
+        const unit = enumNum(memberOf(v, 'statusUnitOfMeasurementConsumptionBC'), { VERBRAUCH_IN_L_S_100KM: 1 });
+        const ok = isNum(raw) && raw >= 0 && raw < 65535 && (unit === 1 || unit === null);
+        this.consAvg = ok ? raw / 10 : null;
+        if (!ok && isNum(raw) && raw < 65535 && !this.consUnitWarned) {
+            this.consUnitWarned = true;
+            this.log.info('consumption: the board computer is not in l/100 km (unit ' + JSON.stringify(memberOf(v, 'statusUnitOfMeasurementConsumptionBC')) + '), not shown');
+        }
+        this._consSample();
+    }
+
+    /** G20 Cluster: KombiIF.statusBordcomputerTravelData.wayPassed, the trip distance in km. */
+    _tripFeed(v) {
+        const km = memberOf(v, 'wayPassed');
+        this.tripKm = isNum(km) && km >= 0 && km < 65535 ? km : null;
+        this._consSample();
+    }
+
+    /**
+     * One bar a km: when the trip distance reaches a new whole km, the average then is the new bar. A trip set back
+     * (fewer km than the last bar) starts the chart again.
+     */
+    _consSample() {
+        const km = this.tripKm, avg = this.consAvg;
+        if (!isNum(km) || !isNum(avg)) return;
+        const whole = Math.floor(km);
+        if (isNum(this.consKm) && whole < this.consKm) { this.consHist = []; this.consKm = null; }
+        if (isNum(this.consKm) && whole <= this.consKm) return;
+        if (this.consKm === null && this.consHist.length === 0 && whole === 0) return;   // nothing driven yet
+        this.consKm = whole;
+        this.consHist.push(Math.round(avg * 10) / 10);
+        if (this.consHist.length > CONS_BARS) this.consHist = this.consHist.slice(-CONS_BARS);
+        try {
+            const tmp = this.consFile + '.tmp';
+            fs.writeFileSync(tmp, JSON.stringify({ km: this.consKm, bars: this.consHist }));
+            fs.renameSync(tmp, this.consFile);
+        } catch (e) { /* the chart still works this run */ }
+    }
+
+    /** G20 Cluster: DisplayDataServer2.functionalLibraryData.ldmSetSpeed: colour 1 regulating, 2 standby, 0 off. */
+    _cruiseFeed(v) {
+        const s = memberOf(v, 'ldmSetSpeed');
+        if (!s || typeof s !== 'object') { this.cruise = null; return; }
+        const c = enumNum(s.ldmSetSpeedColour, { OFF: 0, ACTIVE_GREEN: 1, INACTIVE_GREY: 2 });
+        const sp = s.ldmSetSpeedValue;
+        this.cruise = isNum(c) && c > 0 && c <= 2 ? { active: c === 1, speed: isNum(sp) && sp > 0 && sp < 400 ? sp : null } : null;
+    }
+
+    /** G20 Cluster: TrafficSignRecognition.presentClassLimitSpeed, in 5 km/h steps; 0 / 254 / 255 = no sign. */
+    _limitFeed(v) {
+        const n = memberOf(v, 'presentClassLimitSpeed');
+        if (!isNum(n) || n <= 0 || n >= 254) { this.limit = null; return; }
+        this.limit = n * 5;
+        this.limitAt = Date.now();
+    }
+
+    /** The speed limit to show now (km/h), or null. Demo data: 90 (a sign), so the bench shows the ring. */
+    _limitNow() {
+        if (isNum(this.limit) && Date.now() - this.limitAt < LIMIT_HOLD_MS) return this.limit;
+        return this._g20Demo() ? 90 : null;
+    }
+
+    /** Demo data is on and the car sends none of these: the G20 extras show fixed sample values (labelled demo). */
+    _g20Demo() { const d = this.car && this.car.data(); return !!(d && d.demo); }
+
+    /** The average to show (l/100 km) and the chart's bars. */
+    _consAvgNow() { return isNum(this.consAvg) ? this.consAvg : this._g20Demo() ? 7.1 : null; }
+
+    _consBars() {
+        if (this.consHist.length || !this._g20Demo()) return this.consHist.slice(-CONS_BARS);
+        return [8.2, 7.9, 7.6, 7.5, 7.7, 7.9, 8.1, 7.8, 7.5, 7.3, 7.2, 7.1, 7.3, 7.4, 7.2, 7.0, 7.1, 7.2, 7.1, 7.1];
     }
 
     /**
@@ -1813,6 +1936,20 @@ class HudApp {
             case 'u:dist': return us ? 'MI' : 'KM';
             case 'avgSpeed': { const v = this._avgSpeed(); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
             case 'range': { const v = this._raw('range'); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
+            // G20 Cluster: the board computer's average (l/100 km), the trip, cruise control and the speed limit;
+            // empty (not "--") where a theme should show nothing at all while the car has no value
+            case 'consAvg': { const v = this._consAvgNow(); return isNum(v) ? v.toFixed(1) : '--'; }
+            case 'trip': { const v = isNum(this.tripKm) ? this.tripKm : this._g20Demo() ? 38 : null; return isNum(v) ? String(Math.floor(us ? v * 0.621371 : v)) : '--'; }
+            case 'cruise': {
+                const c = this.cruise || (this._g20Demo() ? { active: true, speed: 90 } : null);
+                return c && isNum(c.speed) ? String(Math.round(us ? c.speed * 0.621371 : c.speed)) : '';
+            }
+            case 'cruiseLc': { const c = this.cruise || (this._g20Demo() ? { active: true } : null); return c ? 'cruise' : ''; }
+            case 'cruiseTxt': {         // the set speed, and "pausa" while cruise control waits (standby)
+                const c = this.cruise || (this._g20Demo() ? { active: true } : null), t = this._token('cruise');
+                return t ? t + ' ' + (us ? 'mph' : 'km/h') + (c && !c.active ? ' pausa' : '') : '';
+            }
+            case 'limit': { const v = this._limitNow(); return isNum(v) ? String(Math.round(us ? v * 0.621371 : v)) : ''; }
             case 'ambient': {
                 const v = this._raw('ambient');
                 if (!isNum(v)) return '--';
@@ -2275,6 +2412,22 @@ class HudApp {
             c.uniform(ref, 'u_panel', pn ? [pn[0][0] - w.x, pn[0][1] - w.y, pn[1][0] - w.x, pn[1][1] - w.y] : [0, 0, 0, 1]);
             c.uniform(ref, 'u_panelB', pn ? [pn[2][0] - w.x, pn[2][1] - w.y, pn[3], 0] : [0, 2, 0, 0]);
             c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
+            // the lit band's colour: "band" [r, g, b] 0-255 (G20 Cluster: the drive mode's colour), else BMW's light grey
+            c.uniform(ref, 'u_band', Array.isArray(w.band) && w.band.length >= 3 ? rgb(w.band) : [0.86, 0.87, 0.9]);
+        } else if (w.type === 'g20x') {
+            // G20 Cluster's consumption chart and speed limit ring: "bars" [x, y, w, h] (target px), "range" [l/100 km at
+            // the bottom, at the top] ([0, 15]), "ring" [cx, cy, r] (target px); colours "barColor", "highColor", "lastColor"
+            const B = w.bars, R = w.ring || [0, 0, 0];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_bars', [B[0] - w.x, B[1] - w.y, B[2], B[3]]);
+            c.uniform(ref, 'u_range', w.range || [0, 15]);
+            c.uniform(ref, 'u_cBar', Array.isArray(w.barColor) ? rgb(w.barColor) : [0.2, 0.24, 0.3]);
+            c.uniform(ref, 'u_cHigh', Array.isArray(w.highColor) ? rgb(w.highColor) : [0.42, 0.2, 0.2]);
+            c.uniform(ref, 'u_cLast', Array.isArray(w.lastColor) ? rgb(w.lastColor) : [0.92, 0.93, 0.95]);
+            c.uniform(ref, 'u_vals', new Array(20).fill(0), { type: 'float' });
+            c.uniform(ref, 'u_n', [0]);
+            c.uniform(ref, 'u_avg', [0]);
+            c.uniform(ref, 'u_ring', [R[0] - w.x, R[1] - w.y, R[2], 0]);
         } else if (w.type === 'vdash') {
             // the bracket lines (target px): [x0, y0, x1, y1, width, brightness 0..1]
             const seg = [], segW = [];
@@ -2890,6 +3043,18 @@ class HudApp {
             x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
             x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
             x.c.uniform(x.ref, 'u_oil', [vals[3]]);
+        } else if (w.type === 'g20x') {
+            // the chart only changes once a km, the ring with the sign: a few messages a minute at most
+            const hist = this._consBars(), avg = this._consAvgNow(), lim = this._limitNow();
+            const key = hist.join(',') + '|' + (isNum(avg) ? avg : 0) + '|' + (lim ? 1 : 0);
+            if (!force && key === x.last) return;
+            x.last = key;
+            const vals = new Array(20 - hist.length).fill(0).concat(hist);
+            x.c.uniform(x.ref, 'u_vals', vals, { type: 'float' });
+            x.c.uniform(x.ref, 'u_n', [hist.length]);
+            x.c.uniform(x.ref, 'u_avg', [isNum(avg) ? avg : 0]);
+            const R = w.ring || [0, 0, 0];
+            x.c.uniform(x.ref, 'u_ring', [R[0] - w.x, R[1] - w.y, R[2], lim && w.ring ? 1 : 0]);
         } else if (w.type === 'mdash') {
             const vals = x.gauges.map(([u, G]) => {
                 const v = G.signal ? this._raw(G.signal) : null;
