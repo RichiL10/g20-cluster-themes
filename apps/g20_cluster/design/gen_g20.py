@@ -91,7 +91,7 @@ def build(key, mode):
         ws.append(text('song', 760, 24, 400, 42, '{{g20Title}}', 'v_title', 'fg', 'center', ellipsis=True))
         ws.append(text('artist', 760, 71, 400, 31, '{{g20Artist}}', 'v_artist', 'dim', 'center', ellipsis=True))
     else:
-        ws.append(text('song', 760, 72, 244, 31, '{{g20Title}}', 'v_artist', 'fg', 'left', ellipsis=True))
+        ws.append(text('song', 784, 72, 220, 31, '{{g20Title}}', 'v_artist', 'fg', 'left', ellipsis=True))
 
     if mode['sport']:
         # the top middle, clear of the left scale's "330" and of the hood
