@@ -721,19 +721,6 @@
    "align": "center"
   },
   {
-   "id": "badge",
-   "type": "text",
-   "z": 5,
-   "x": 810,
-   "y": 70,
-   "w": 300,
-   "h": 29,
-   "text": "{{badge}}",
-   "font": "s_unit",
-   "color": "dim",
-   "align": "center"
-  },
-  {
    "id": "fuel0",
    "type": "text",
    "z": 5,
@@ -1228,6 +1215,34 @@
    "font": "s_val",
    "color": "fg",
    "align": "right"
+  },
+  {
+   "id": "song",
+   "type": "text",
+   "z": 6,
+   "x": 760,
+   "y": 24,
+   "w": 400,
+   "h": 42,
+   "text": "{{g20Title}}",
+   "font": "v_title",
+   "color": "fg",
+   "align": "center",
+   "ellipsis": true
+  },
+  {
+   "id": "artist",
+   "type": "text",
+   "z": 6,
+   "x": 760,
+   "y": 71,
+   "w": 400,
+   "h": 31,
+   "text": "{{g20Artist}}",
+   "font": "v_artist",
+   "color": "dim",
+   "align": "center",
+   "ellipsis": true
   }
  ]
 }

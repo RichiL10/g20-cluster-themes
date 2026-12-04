@@ -25,7 +25,7 @@ MODES = {
     'g20_eco': {'name': 'G20 Eco Pro', 'band': [61, 220, 192], 'sport': False},
 }
 
-DROP = {'speed2', 'speed2_unit', 'mstripe'}         # the other unit's speed and the M stripes
+DROP = {'speed2', 'speed2_unit', 'mstripe', 'badge'}         # the other unit's speed and the M stripes
 
 
 def text(id_, x, y, w, h, t, font, color='fg', align='left', **kw):
@@ -43,8 +43,6 @@ def build(key, mode):
     for w in lay['widgets']:
         if w['id'] in DROP:
             continue
-        if w['id'] == 'badge' and mode['sport']:
-            continue                                   # Sport: turbo and the G-meter take the top middle
         if w['type'] == 'mview':
             w['band'] = mode['band']
             # the map window: a wide rounded rectangle from just right of km/h (x 693) to just left of the gear
@@ -87,11 +85,19 @@ def build(key, mode):
     ws.append(text('tyre_rl', 1336, 524, 66, 26, '{{tyreP:RL}}', 's_val', 'fg', 'right'))
     ws.append(text('tyre_rr', 1414, 524, 66, 26, '{{tyreP:RR}}', 's_val', 'fg', 'right'))
 
+    # now playing (HmiMediaState), in the top middle between the scales' top lines (x 742 / 1178) and above the map
+    # window (y 110); empty while nothing plays. Sport: one line under turbo, the G-meter keeps its place
+    if not mode['sport']:
+        ws.append(text('song', 760, 24, 400, 42, '{{g20Title}}', 'v_title', 'fg', 'center', ellipsis=True))
+        ws.append(text('artist', 760, 71, 400, 31, '{{g20Artist}}', 'v_artist', 'dim', 'center', ellipsis=True))
+    else:
+        ws.append(text('song', 760, 72, 244, 31, '{{g20Title}}', 'v_artist', 'fg', 'left', ellipsis=True))
+
     if mode['sport']:
         # the top middle, clear of the left scale's "330" and of the hood
-        ws.append(text('boost_l', 770, 40, 80, 29, 'TURBO', 's_label', 'dim'))
-        ws.append(text('boost_v', 856, 42, 96, 26, '{{boost}}', 's_val', 'fg', 'right'))
-        ws.append(text('boost_u', 958, 40, 40, 29, '{{u:boostLc}}', 's_unit', 'dim'))
+        ws.append(text('boost_l', 770, 34, 80, 29, 'TURBO', 's_label', 'dim'))
+        ws.append(text('boost_v', 856, 36, 96, 26, '{{boost}}', 's_val', 'fg', 'right'))
+        ws.append(text('boost_u', 958, 34, 40, 29, '{{u:boostLc}}', 's_unit', 'dim'))
         ws.append({'id': 'gmeter', 'type': 'gmeter', 'class': 'content', 'z': 4, 'x': 1012, 'y': 24, 'w': 116, 'h': 116, 'conn': 1})
     lay['widgets'] = ws
     out = os.path.join(LAYOUTS, key + '.json')

@@ -1985,6 +1985,9 @@ class HudApp {
             }
             case 'cruiseLc': { const c = this.cruise || (this._g20Demo() ? { active: true } : null); return c ? 'cruise' : ''; }
             case 'cruiseUc': return this._token('cruiseLc').toUpperCase();
+            // G20 Cluster: now playing (HmiMediaState), empty while nothing plays; demo data shows a sample song
+            case 'g20Title': return this._mediaOn() ? this.media.title : (this._g20Demo() ? 'Blinding Lights' : '');
+            case 'g20Artist': return this._mediaOn() ? (this.media.artist || '') : (this._g20Demo() ? 'The Weeknd' : '');
             case 'cruiseTxt': {         // the set speed, and "pausa" while cruise control waits (standby)
                 const c = this.cruise || (this._g20Demo() ? { active: true } : null), t = this._token('cruise');
                 return t ? t + ' ' + (us ? 'mph' : 'km/h') + (c && !c.active ? ' pausa' : '') : '';
