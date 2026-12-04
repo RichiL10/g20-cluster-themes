@@ -186,20 +186,21 @@
     34
    ],
    "hole": [
-    696,
+    706,
     110,
-    528,
+    508,
     440
    ],
    "holeWhen": "mapUp",
    "holeInset": 0,
-   "holeOval": 70,
+   "holeOval": 0,
    "class": "content",
    "band": [
     90,
     200,
     255
-   ]
+   ],
+   "holeRadius": 32
   },
   {
    "id": "spd_us0",

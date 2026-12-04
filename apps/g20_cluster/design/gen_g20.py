@@ -47,7 +47,11 @@ def build(key, mode):
             continue                                   # Sport: turbo and the G-meter take the top middle
         if w['type'] == 'mview':
             w['band'] = mode['band']
-            w['hole'] = [696, 110, 528, 440]           # the map window, bottom at y 550
+            # the map window: a wide rounded rectangle from just right of km/h (x 693) to just left of the gear
+            # column (x 1228), top of BMW's map slot (y 110) to just above the consumption row (y 550)
+            w['hole'] = [706, 110, 508, 440]
+            w['holeOval'] = 0
+            w['holeRadius'] = 32
         ws.append(w)
 
     # one effect layer: the consumption chart and the speed limit ring (shaders.js g20x)
