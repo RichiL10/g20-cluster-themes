@@ -2,7 +2,7 @@
   "id": "g20_cluster",
   "title": "G20 Cluster",
   "description": "G20 Cluster: the M view look on a G20 3 Series (Live Cockpit Professional) with the phone's map between the scales, cruise control, the camera's speed limit, tyres, coolant, the board computer's average consumption with a chart of the last 20 km, turbo and G-meter in Sport; colours follow the drive mode. Built on bimmer-lab's Cluster Themes (MIT).",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "vendor": "custom",
   "loggingId": "G20C",
   "autostart": true,
