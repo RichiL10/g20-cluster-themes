@@ -1439,6 +1439,7 @@ uniform vec4 u_panel;      // the dark panel's inner edge: its top point x, y an
 uniform vec4 u_panelB;     // its bottom point x, y; z: how far inside the line the panel starts (0 = no panel)
 uniform float u_oval;      // > 0: the map window is an oval inside u_hole, feathered over this many px
 uniform vec3 u_band;       // the lit band's colour (layout "band"; BMW's light grey by default)
+uniform vec2 u_cruise;     // G20 Cluster: cruise control's set speed on the speed scale (0..1, < 0 none), brightness
 
 const vec3 WHITE = vec3(0.92, 0.93, 0.95);
 const vec3 GREY = vec3(0.55, 0.57, 0.6);
@@ -1541,6 +1542,13 @@ void main() {
         if (right && f >= u_orange && f <= 1.0 && sd < -5.0 && sd > -15.0) {
             float gap = cov(abs(mod(s - s0, 46.0) - 23.0) - 19.0);
             c = put(c, f >= u_redFrom ? RED : vec3(1.0, 0.82, 0.1), cov(abs(sd + 10.0) - 3.5) * gap);
+        }
+        // G20 Cluster: cruise control's set speed: a small triangle just outside the speed line, pointing at it
+        if (!right && u_cruise.x >= 0.0 && sd < -3.0 && sd > -22.0) {
+            float sc = mix(s0, s1, u_cruise.x);
+            float hw = (-sd - 3.0) * 0.55;                 // 0 at the line, about 10 px wide at its outer end
+            float tri = cov(abs(s - sc) - hw) * smoothstep(-22.0, -20.0, sd);
+            c = put(c, u_band, tri * u_cruise.y);
         }
         // the needle: a red bar across the line, stopping short of the numbers (centred 56 px in)
         float nb = cov(abs(s - sv) - 3.0) * smoothstep(-14.0, -8.0, sd) * (1.0 - smoothstep(30.0, 36.0, sd));

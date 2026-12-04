@@ -59,38 +59,37 @@ def build(key, mode):
                'bars': [800, 592, 320, 50], 'range': [0, 15], 'ring': [300, 436, 32],
                'barColor': [52, 62, 76], 'highColor': [110, 52, 52], 'lastColor': mode['band']})
 
-    # Box widths below fit the longest value each shows, measured with the fonts (tools/audit.py): s_val digits are 28 px
-    # and its point 8 ("12.4" is 92 px), s_unit "cruise pausa" 133, "130 km/h" 102, "l/100 km" 95.
+    # Fonts (ink heights measured from the atlases): labels in s_label, BMW's capitals (22 px), values in s_val (digits
+    # 22 px), units in s_unit (18 px capitals): one row height for label and value, the unit a step smaller. Box widths
+    # fit the longest value each shows (tools/audit.py).
 
-    # under the speed (the left scale's inside, clear of the map window): the speed limit in its ring (g20x draws
-    # the ring, r 32 round 300, 436: 8 px under the speed line) and cruise control
+    # under the speed: the speed limit in its ring (g20x draws the ring, r 32 round 300, 436) and cruise control
     ws.append(text('limit', 270, 422, 60, 29, '{{limit}}', 's_unit', 'fg', 'center'))
-    ws.append(text('cruise_l', 345, 422, 70, 29, '{{cruiseLc}}', 's_unit', 'dim'))
-    ws.append(text('cruise_v', 421, 422, 210, 29, '{{cruiseTxt}}', 's_unit', 'fg', 'left'))
+    ws.append(text('cruise_l', 345, 422, 92, 29, '{{cruiseUc}}', 's_label', 'dim'))
+    ws.append(text('cruise_v', 444, 422, 186, 29, '{{cruiseTxt}}', 's_unit', 'fg', 'left'))
 
-    # under the map window (it ends at y 550): one row with the board computer's average (left) and the trip
-    # (right), then the chart in the flat middle of the bottom line (x 792-1128 at y 652), 6 px above it
-    ws.append(text('cons_l', 704, 556, 66, 29, 'media', 's_unit', 'dim'))
-    ws.append(text('cons_v', 772, 558, 96, 26, '{{consAvg}}', 's_val', 'fg', 'right'))
-    ws.append(text('cons_u', 874, 556, 98, 29, 'l/100 km', 's_unit', 'dim'))
-    ws.append(text('trip_l', 984, 556, 78, 29, 'viaggio', 's_unit', 'dim'))
-    ws.append(text('trip_v', 1062, 558, 116, 26, '{{trip}}', 's_val', 'fg', 'right'))
-    ws.append(text('trip_u', 1182, 556, 34, 29, '{{u:distLc}}', 's_unit', 'dim'))
+    # under the map window (it ends at y 550): the board computer's average (left) and the trip (right)
+    ws.append(text('cons_l', 700, 556, 76, 29, 'MEDIA', 's_label', 'dim'))
+    ws.append(text('cons_v', 780, 558, 92, 26, '{{consAvg}}', 's_val', 'fg', 'right'))
+    ws.append(text('cons_u', 877, 556, 98, 29, 'l/100 km', 's_unit', 'dim'))
+    ws.append(text('trip_l', 988, 556, 96, 29, 'VIAGGIO', 's_label', 'dim'))
+    ws.append(text('trip_v', 1088, 558, 112, 26, '{{trip}}', 's_val', 'fg', 'right'))
+    ws.append(text('trip_u', 1204, 556, 34, 29, '{{u:distLc}}', 's_unit', 'dim'))
 
-    # under the gear (below BMW's black box, which ends at y 440): coolant, then the tyres front and rear
-    ws.append(text('water_l', 1236, 452, 70, 29, 'acqua', 's_unit', 'dim'))
-    ws.append(text('water_v', 1310, 454, 90, 26, '{{coolant}}', 's_val', 'fg', 'right'))
-    ws.append(text('water_u', 1406, 452, 34, 29, '{{u:temp}}', 's_unit', 'dim'))
-    ws.append(text('tyre_l', 1236, 488, 82, 29, 'gomme', 's_unit', 'dim'))
-    ws.append(text('tyre_fl', 1320, 490, 70, 26, '{{tyreP:FL}}', 's_val', 'fg', 'right'))
-    ws.append(text('tyre_fr', 1404, 490, 70, 26, '{{tyreP:FR}}', 's_val', 'fg', 'right'))
-    ws.append(text('tyre_u', 1236, 520, 82, 29, '{{u:pressure}}', 's_unit', 'dim'))
-    ws.append(text('tyre_rl', 1320, 522, 70, 26, '{{tyreP:RL}}', 's_val', 'fg', 'right'))
-    ws.append(text('tyre_rr', 1404, 522, 70, 26, '{{tyreP:RR}}', 's_val', 'fg', 'right'))
+    # under the gear (below BMW's black box, which ends at y 440): coolant, then the tyres, front over rear
+    ws.append(text('water_l', 1236, 452, 86, 29, 'ACQUA', 's_label', 'dim'))
+    ws.append(text('water_v', 1326, 454, 84, 26, '{{coolant}}', 's_val', 'fg', 'right'))
+    ws.append(text('water_u', 1414, 452, 34, 29, '{{u:temp}}', 's_unit', 'dim'))
+    ws.append(text('tyre_l', 1236, 490, 88, 29, 'GOMME', 's_label', 'dim'))
+    ws.append(text('tyre_fl', 1336, 492, 66, 26, '{{tyreP:FL}}', 's_val', 'fg', 'right'))
+    ws.append(text('tyre_fr', 1414, 492, 66, 26, '{{tyreP:FR}}', 's_val', 'fg', 'right'))
+    ws.append(text('tyre_u', 1486, 490, 40, 29, '{{u:pressure}}', 's_unit', 'dim'))
+    ws.append(text('tyre_rl', 1336, 524, 66, 26, '{{tyreP:RL}}', 's_val', 'fg', 'right'))
+    ws.append(text('tyre_rr', 1414, 524, 66, 26, '{{tyreP:RR}}', 's_val', 'fg', 'right'))
 
     if mode['sport']:
         # the top middle, clear of the left scale's "330" and of the hood
-        ws.append(text('boost_l', 790, 40, 60, 29, 'turbo', 's_unit', 'dim'))
+        ws.append(text('boost_l', 770, 40, 80, 29, 'TURBO', 's_label', 'dim'))
         ws.append(text('boost_v', 856, 42, 96, 26, '{{boost}}', 's_val', 'fg', 'right'))
         ws.append(text('boost_u', 958, 40, 40, 29, '{{u:boostLc}}', 's_unit', 'dim'))
         ws.append({'id': 'gmeter', 'type': 'gmeter', 'class': 'content', 'z': 4, 'x': 1012, 'y': 24, 'w': 116, 'h': 116, 'conn': 1})

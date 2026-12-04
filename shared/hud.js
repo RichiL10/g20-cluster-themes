@@ -1984,6 +1984,7 @@ class HudApp {
                 return c && isNum(c.speed) ? String(Math.round(us ? c.speed * 0.621371 : c.speed)) : '';
             }
             case 'cruiseLc': { const c = this.cruise || (this._g20Demo() ? { active: true } : null); return c ? 'cruise' : ''; }
+            case 'cruiseUc': return this._token('cruiseLc').toUpperCase();
             case 'cruiseTxt': {         // the set speed, and "pausa" while cruise control waits (standby)
                 const c = this.cruise || (this._g20Demo() ? { active: true } : null), t = this._token('cruise');
                 return t ? t + ' ' + (us ? 'mph' : 'km/h') + (c && !c.active ? ' pausa' : '') : '';
@@ -2453,6 +2454,7 @@ class HudApp {
             c.uniform(ref, 'u_oval', [isNum(w.holeOval) ? w.holeOval : 0]);
             // the lit band's colour: "band" [r, g, b] 0-255 (G20 Cluster: the drive mode's colour), else BMW's light grey
             c.uniform(ref, 'u_band', Array.isArray(w.band) && w.band.length >= 3 ? rgb(w.band) : [0.86, 0.87, 0.9]);
+            c.uniform(ref, 'u_cruise', [-1, 0]);
         } else if (w.type === 'g20x') {
             // G20 Cluster's consumption chart and speed limit ring: "bars" [x, y, w, h] (target px), "range" [l/100 km at
             // the bottom, at the top] ([0, 15]), "ring" [cx, cy, r] (target px); colours "barColor", "highColor", "lastColor"
@@ -3075,9 +3077,13 @@ class HudApp {
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
             const vals = [q(isNum(sp) ? (us ? sp * 0.621371 : sp) / MVIEW_SPEED[us ? 'us' : 'metric'] : 0),
                 q(isNum(rpm) ? rpm / MVIEW_RPM : 0), q(isNum(fuel) ? fuel : 0), q(isNum(oil) ? (oil - 50) / 100 : 0)];
-            const key = vals.join('|');
+            // G20 Cluster: cruise control's set speed as a mark on the speed scale (dimmer while it waits)
+            const cr = this.cruise || (this._g20Demo() ? { active: true, speed: 90 } : null);
+            const crv = cr && isNum(cr.speed) ? [q((us ? cr.speed * 0.621371 : cr.speed) / MVIEW_SPEED[us ? 'us' : 'metric']), cr.active ? 1 : 0.45] : [-1, 0];
+            const key = vals.join('|') + '|' + crv.join(',');
             if (!force && key === x.last) return;
             x.last = key;
+            x.c.uniform(x.ref, 'u_cruise', crv);
             x.c.uniform(x.ref, 'u_speed', [vals[0]]);
             x.c.uniform(x.ref, 'u_rpm', [vals[1]]);
             x.c.uniform(x.ref, 'u_fuel', [vals[2]]);
