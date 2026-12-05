@@ -772,6 +772,14 @@ class HudApp {
         this.fuelCount = 0;
         this.fuelWin = [];
         this.fuelAnchor = null;
+        // the speed shown: the signal plus what BMW's speedometer adds (_spdLearn)
+        this.spdFile = path.join(this.ctx.dataDir || '.', 'speed.json');
+        this.spdHist = [];
+        this.spdOff = this.ctx.spec && this.ctx.spec.id === 'g20_cluster' ? 1 : null;   // G20 Cluster only
+        try {
+            const j = JSON.parse(fs.readFileSync(this.spdFile, 'utf8'));
+            if (isNum(this.spdOff) && isNum(j.off) && j.off >= 0 && j.off <= 4) this.spdOff = j.off;
+        } catch (e) { /* not learned yet */ }
         this.fuelFile = path.join(this.ctx.dataDir || '.', 'fuel.json');
         this.fuelKs = [];
         this.fuelK = null;
@@ -1010,7 +1018,7 @@ class HudApp {
     /** l/100 km now, or null (not learned yet, no counter, under 5 km/h). Demo: 8.4. */
     _consNow() {
         if (this._g20Demo()) return 8.4;
-        const r = this._fuelRate(), sp = this._raw('speed');
+        const r = this._fuelRate(), sp = this.car.data().speed;
         if (!isNum(r) || !this.fuelK || !isNum(sp) || sp < 5) return null;
         return Math.min(99.9, r * this.fuelK * 3600 / sp * 100);
     }
@@ -1064,15 +1072,79 @@ class HudApp {
     _cruiseLog(src, v) {
         let s;
         try { s = JSON.stringify(v); } catch (e) { s = String(v); }
-        s = String(s).slice(0, 600);
+        s = String(s).slice(0, 4000);
         this.cruiseSeen = this.cruiseSeen || {};
         if (this.cruiseSeen[src] === s) return;
         this.cruiseSeen[src] = s;
         this.cruiseLines = (this.cruiseLines || 0) + 1;
-        if (this.cruiseLines > 300) return;
-        const line = new Date().toISOString() + ' ' + src + ' speed=' + this._raw('speed') + ' ' + s;
-        this.log.info('cruise raw: ' + line);
+        if (this.cruiseLines > 3000) return;
+        const d = this.car && this.car.data();
+        const line = new Date().toISOString() + ' ' + src + ' speed=' + (d ? d.speed : null) + ' shown=' + this._raw('speed') + ' ' + s;
+        if (this.cruiseLines <= 300) this.log.info('cruise raw: ' + line.slice(0, 600));
         try { fs.appendFileSync(path.join(this.ctx.dataDir || '.', 'cruise-log.txt'), line + '\n'); } catch (e) { /* log only */ }
+        this._stickLog(line);
+    }
+
+    /**
+     * G20 Cluster: the same log onto the Store's USB stick (a folder under /media holding mgu-repo), in
+     * g20-cluster-log/, so it can be read on a PC without a cable. Looked for every 10 s; nothing if the stick is
+     * missing or read-only.
+     */
+    _stickLog(line) {
+        const now = Date.now();
+        if (this.stickDir === undefined || (!this.stickDir && now - (this.stickAt || 0) > 10000)) {
+            this.stickAt = now;
+            this.stickDir = null;
+            if (process.platform !== 'linux') return;
+            const roots = [];
+            ['/media', '/run/media'].forEach((r) => {
+                try { fs.readdirSync(r).forEach((n) => { roots.push(path.join(r, n)); try { fs.readdirSync(path.join(r, n)).forEach((m) => roots.push(path.join(r, n, m))); } catch (e) { /* not a folder */ } }); } catch (e) { /* none */ }
+            });
+            const root = roots.find((r) => { try { return fs.statSync(path.join(r, 'mgu-repo')).isDirectory(); } catch (e) { return false; } });
+            if (!root) return;
+            try {
+                const dir = path.join(root, 'g20-cluster-log');
+                fs.mkdirSync(dir, { recursive: true });
+                const tag = new Date().toISOString().replace(/[:.]/g, '-');
+                ['cruise-log.txt', 'fuel.json', 'speed.json', 'consumption.json'].forEach((f) => {
+                    try { fs.copyFileSync(path.join(this.ctx.dataDir || '.', f), path.join(dir, tag + '-' + f)); } catch (e) { /* not there yet */ }
+                });
+                this.stickDir = dir;
+                this.stickFile = path.join(dir, tag + '-live.txt');
+                this.log.info('log: writing to the USB stick, ' + dir);
+            } catch (e) { this.log.info('log: USB stick not writable (' + (e && e.code) + ')'); return; }
+        }
+        if (!this.stickDir) return;
+        try { fs.appendFileSync(this.stickFile, line + '\n'); } catch (e) { this.stickDir = null; }
+    }
+
+    /**
+     * G20 Cluster: BMW's speedometer reads a little over the speed signal (on Riccardo's G20: cruise at 90 showed 89).
+     * While cruise control regulates, the set speed is what BMW's speedometer shows, so the difference to the signal
+     * is learned (median of the last 120 s, 0 to 4 km/h, 1 until learned) and added to the speed shown.
+     */
+    _spdLearn(now) {
+        if (now - (this.spdT || 0) < 1000) return;
+        this.spdT = now;
+        const d = this.car.data(), c = this.cruise;
+        if (!d || d.demo || !c || !c.active || !isNum(c.speed) || !isNum(d.speed) || d.speed < 30) return;
+        const delta = c.speed - d.speed;
+        if (Math.abs(delta) > 4) return;
+        this.spdHist.push(delta);
+        if (this.spdHist.length > 120) this.spdHist.shift();
+        this.spdNew = (this.spdNew || 0) + 1;
+        if (this.spdHist.length < 30 || this.spdNew < 30) return;
+        this.spdNew = 0;
+        const s = this.spdHist.slice().sort((a, b) => a - b);
+        const off = Math.round(Math.min(4, Math.max(0, s[Math.floor(s.length / 2)])) * 10) / 10;
+        if (off === this.spdOff) return;
+        this.spdOff = off;
+        this.log.info('speed: BMW\'s speedometer reads ' + off + ' km/h over the signal (from cruise control)');
+        try {
+            const tmp = this.spdFile + '.tmp';
+            fs.writeFileSync(tmp, JSON.stringify({ off }));
+            fs.renameSync(tmp, this.spdFile);
+        } catch (e) { /* learned again next time */ }
     }
 
     /** G20 Cluster: TrafficSignRecognition.presentClassLimitSpeed, in 5 km/h steps; 0 / 254 / 255 = no sign. */
@@ -1946,6 +2018,12 @@ class HudApp {
 
     _raw(name) {
         if (name === 'boost') return this._boost();
+        if (name === 'speed' && isNum(this.spdOff)) {
+            // G20 Cluster: as BMW's speedometer shows it (_spdLearn); the offset fades in up to 20 km/h
+            const v = this.car.data().speed;
+            if (!isNum(v) || this.car.data().demo) return v;
+            return v + this.spdOff * Math.min(1, Math.max(0, v) / 20);
+        }
         if (name === 'gLat' || name === 'gLong') {
             // the 150 ms average while samples come in; else the car's last reading, unless it is a bad one
             if (this.gSm && Date.now() - this.gSm.at < 1000) return name === 'gLat' ? this.gSm.lat : this.gSm.long;
@@ -2931,6 +3009,7 @@ class HudApp {
         // the 0-60 timer only on the car's own data (the demo drive would set a best time)
         if (!this.car.data().demo) this.runs.update(this.car.data().speed, now, this.setting('units') === 'us' ? 'us' : 'metric');
         this._trip(now);
+        if (this.spdHist && isNum(this.spdOff)) this._spdLearn(now);
         this._gTick(now);
         const b = this._boost();
         if (isNum(b) && (!isNum(this.boostPeak) || b > this.boostPeak)) this.boostPeak = b;
