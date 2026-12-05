@@ -5,8 +5,8 @@ with the straight top part, the needles and BMW's red glow, the fuel and oil dia
 
 - the lit band in the drive mode's colour (Comfort blue, Sport orange, Eco Pro teal; mview "band"),
 - under the speed: the camera's speed limit in a red ring and cruise control (where M view had the other unit),
-- under the gear: coolant and the four tyre pressures,
-- under the map: the board computer's average consumption and the trip, then a chart of the average once a km (g20x),
+- right of the gear: the trip and the board computer's average consumption; under the gear: coolant,
+- under the speed: a chart of the average once a km (g20x),
 - Sport only: turbo and a small G-meter at the top, instead of the model badge.
 
 The map window ends a little higher (y 550) so the consumption row and chart fit under it, above the bottom line.
@@ -128,9 +128,9 @@ def build(key, mode):
         ws.append(w)
 
     # Layout in four groups, each in its own space (G20 Cluster 0.1.5):
-    #   left scale, under the speed: speed limit and cruise, then the average consumption with its chart under it
-    #   right of the gear (where BMW's black box shows only until the first gear change): the four tyres
-    #   right scale, under the gear: coolant and the trip
+    #   left scale, under the speed: speed limit and cruise, then the consumption chart of the last 20 km
+    #   right of the gear (where BMW's black box shows only until the first gear change): the trip and the average
+    #   right scale, under the gear: coolant
     #   the middle: the map alone, down to the bottom line
     # Fonts (ink heights measured from the atlases): labels in s_label, BMW's capitals (22 px), values in s_val (digits
     # 22 px), units in s_unit (18 px capitals). Box widths fit the longest value each shows (tools/audit.py).
@@ -145,26 +145,21 @@ def build(key, mode):
     ws.append(text('cruise_l', 345, 422, 92, 29, '{{cruiseUc}}', 's_label', 'dim'))
     ws.append(text('cruise_v', 444, 422, 186, 29, '{{cruiseTxt}}', 's_unit', 'fg', 'left'))
 
-    # the board computer's average, the chart of the last 20 km right under it
-    ws.append(text('cons_l', 280, 474, 76, 29, 'MEDIA', 's_label', 'dim'))
-    ws.append(text('cons_v', 360, 476, 92, 26, '{{consAvg}}', 's_val', 'fg', 'right'))
-    ws.append(text('cons_u', 458, 474, 98, 29, 'l/100 km', 's_unit', 'dim'))
+    # the chart of the last 20 km, with its title
+    ws.append(text('cons_l', 280, 474, 120, 29, 'CONSUMO', 's_label', 'dim'))
+    ws.append(text('cons_u', 404, 474, 150, 29, 'ultimi 20 km', 's_unit', 'dim'))
 
-    # right of the gear: the tyres, front over rear, as on the car
-    ws.append(text('tyre_l', 1440, 302, 88, 29, 'GOMME', 's_label', 'dim'))
-    ws.append(text('tyre_u', 1532, 302, 40, 29, '{{u:pressure}}', 's_unit', 'dim'))
-    ws.append(text('tyre_fl', 1440, 336, 66, 26, '{{tyreP:FL}}', 's_val', 'fg', 'right'))
-    ws.append(text('tyre_fr', 1520, 336, 66, 26, '{{tyreP:FR}}', 's_val', 'fg', 'right'))
-    ws.append(text('tyre_rl', 1440, 366, 66, 26, '{{tyreP:RL}}', 's_val', 'fg', 'right'))
-    ws.append(text('tyre_rr', 1520, 366, 66, 26, '{{tyreP:RR}}', 's_val', 'fg', 'right'))
+    # right of the gear: the trip, its distance over the board computer's average consumption
+    ws.append(text('trip_l', 1440, 294, 120, 29, 'VIAGGIO', 's_label', 'dim'))
+    ws.append(text('trip_v', 1420, 330, 112, 26, '{{trip}}', 's_val', 'fg', 'right'))
+    ws.append(text('trip_u', 1540, 328, 40, 29, '{{u:distLc}}', 's_unit', 'dim'))
+    ws.append(text('trip_cv', 1420, 364, 112, 26, '{{consAvg}}', 's_val', 'fg', 'right'))
+    ws.append(text('trip_cu', 1540, 362, 98, 29, 'l/100 km', 's_unit', 'dim'))
 
-    # under the gear: coolant, then the trip
-    ws.append(text('water_l', 1236, 456, 96, 29, 'ACQUA', 's_label', 'dim'))
-    ws.append(text('water_v', 1336, 458, 84, 26, '{{coolant}}', 's_val', 'fg', 'right'))
-    ws.append(text('water_u', 1424, 456, 34, 29, '{{u:temp}}', 's_unit', 'dim'))
-    ws.append(text('trip_l', 1236, 494, 96, 29, 'VIAGGIO', 's_label', 'dim'))
-    ws.append(text('trip_v', 1336, 496, 112, 26, '{{trip}}', 's_val', 'fg', 'right'))
-    ws.append(text('trip_u', 1452, 494, 34, 29, '{{u:distLc}}', 's_unit', 'dim'))
+    # under the gear: coolant, on the consumption title's line
+    ws.append(text('water_l', 1236, 474, 96, 29, 'ACQUA', 's_label', 'dim'))
+    ws.append(text('water_v', 1336, 476, 84, 26, '{{coolant}}', 's_val', 'fg', 'right'))
+    ws.append(text('water_u', 1424, 474, 34, 29, '{{u:temp}}', 's_unit', 'dim'))
 
     # now playing (HmiMediaState), in the top middle between the scales' top lines (x 742 / 1178) and above the map
     # window (y 110); empty while nothing plays. Sport: one line under turbo, the G-meter keeps its place
