@@ -2442,8 +2442,10 @@ class HudApp {
             c.uniform(ref, 'u_n', [path.length]);
             c.uniform(ref, 'u_scale', [w.scale[0], w.scale[1], 0, acc]);
             const us = this.setting('units') === 'us';
-            c.uniform(ref, 'u_ticks', us ? [10, 2, 8, 2] : [11, 3, 8, 2]);   // a mark every 10 mph / 10 km/h; every 500 rpm
-            const [redFrom, orange] = this._redMarks(MVIEW_RPM);
+            // a mark every 10 mph / 10 km/h, every 500 rpm; a layout's "ticks" [km/h numbers, steps, rpm numbers, steps]
+            // with "speedMax" / "rpmMax" (G20 Cluster: 0-260 km/h in 20s, 0-7000 rpm)
+            c.uniform(ref, 'u_ticks', us ? [10, 2, (w.ticks || [0, 0, 8, 2])[2], (w.ticks || [0, 0, 8, 2])[3]] : (w.ticks || [11, 3, 8, 2]));
+            const [redFrom, orange] = this._redMarks(w.rpmMax || MVIEW_RPM);
             c.uniform(ref, 'u_redFrom', [redFrom]);
             c.uniform(ref, 'u_orange', [orange]);
             c.uniform(ref, 'u_dial', [w.dial[0] - w.x, w.dial[1] - w.y, w.dial[2], 0]);
@@ -2770,14 +2772,24 @@ class HudApp {
         if (kind === 'meta') {
             const type = (t) => MEDIA_TYPES[t] || String(t || '').toUpperCase();
             const lines = [[mediaText(v.firstLineText), type(v.firstLineType)], [mediaText(v.secondLineText), type(v.secondLineType)]];
-            let title = '', artist = '';
-            lines.forEach(([t, k]) => { if (!t) return; if (k === 'TITLE' && !title) title = t; else if (k === 'ARTIST' && !artist) artist = t; });
-            if (!title) title = (lines.find(([t, k]) => t && k !== 'ARTIST' && t !== artist) || [''])[0];
-            if (!artist) artist = (lines.find(([t]) => t && t !== title) || [''])[0];
+            let title = '', artist = '', album = '';
+            lines.forEach(([t, k]) => {
+                if (!t) return;
+                if (k === 'TITLE' && !title) title = t;
+                else if (k === 'ARTIST' && !artist) artist = t;
+                else if (k === 'ALBUM' && !album) album = t;
+            });
+            // G20 Cluster: a car whose two lines are the album and the artist (no TITLE line) keeps the song's title in
+            // threeRowText: take the first row that is neither, so the album is never shown as the title
             if (!title && v.threeRowText) {
                 const rows = String(v.threeRowText).split(/[\r\n]+/).map(mediaText).filter(Boolean);
-                title = rows[0] || ''; artist = rows[1] || '';
+                title = rows.find((r) => r !== artist && r !== album) || '';
+                if (!artist) artist = rows.find((r) => r !== title && r !== album) || '';
             }
+            if (!title) title = (lines.find(([t, k]) => t && k !== 'ARTIST' && k !== 'ALBUM' && t !== artist) || [''])[0];
+            if (!title) title = album;           // nothing better: the album, as before
+            if (!artist) artist = (lines.find(([t]) => t && t !== title) || [''])[0];
+            if (this._cruiseLog) this._cruiseLog('Media', v);
             if (title !== m.title || artist !== m.artist) { m.elapsed = 0; m.total = 0; m.moved = 0; }
             m.title = title; m.artist = artist;
         } else {
@@ -3078,11 +3090,12 @@ class HudApp {
             const us = this.setting('units') === 'us';
             const sp = this._raw('speed'), rpm = this._raw('rpm'), fuel = this._raw('fuel'), oil = this._raw('oil');
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
-            const vals = [q(isNum(sp) ? (us ? sp * 0.621371 : sp) / MVIEW_SPEED[us ? 'us' : 'metric'] : 0),
-                q(isNum(rpm) ? rpm / MVIEW_RPM : 0), q(isNum(fuel) ? fuel : 0), q(isNum(oil) ? (oil - 50) / 100 : 0)];
+            const spMax = us ? MVIEW_SPEED.us : (w.speedMax || MVIEW_SPEED.metric), rpMax = w.rpmMax || MVIEW_RPM;
+            const vals = [q(isNum(sp) ? (us ? sp * 0.621371 : sp) / spMax : 0),
+                q(isNum(rpm) ? rpm / rpMax : 0), q(isNum(fuel) ? fuel : 0), q(isNum(oil) ? (oil - 50) / 100 : 0)];
             // G20 Cluster: cruise control's set speed as a mark on the speed scale (dimmer while it waits)
             const cr = this.cruise || (this._g20Demo() ? { active: true, speed: 90 } : null);
-            const crv = cr && isNum(cr.speed) ? [q((us ? cr.speed * 0.621371 : cr.speed) / MVIEW_SPEED[us ? 'us' : 'metric']), cr.active ? 1 : 0.45] : [-1, 0];
+            const crv = cr && isNum(cr.speed) ? [q((us ? cr.speed * 0.621371 : cr.speed) / spMax), cr.active ? 1 : 0.45] : [-1, 0];
             const key = vals.join('|') + '|' + crv.join(',');
             if (!force && key === x.last) return;
             x.last = key;

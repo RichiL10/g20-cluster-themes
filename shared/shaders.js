@@ -1603,6 +1603,12 @@ void main() {
         vec2 e = (p - (u_hole.xy + hs)) / hs;
         float ed = (length(e) - 1.0) * min(hs.x, hs.y);     // about px outside the oval
         alpha = smoothstep(-u_oval, 0.0, ed);
+    } else if (u_hole.z > 0.0 && u_oval < 0.0) {
+        // G20 Cluster: a rounded rectangle whose edge fades into the black over -u_oval px, inside the rect
+        vec2 hs = u_hole.zw * 0.5;
+        vec2 hq = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_holeR));
+        float hd = length(max(hq, 0.0)) + min(max(hq.x, hq.y), 0.0) - u_holeR;
+        alpha = smoothstep(u_oval, 0.0, hd);
     } else if (u_hole.z > 0.0) {
         vec2 hs = u_hole.zw * 0.5;
         vec2 hq = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_holeR));

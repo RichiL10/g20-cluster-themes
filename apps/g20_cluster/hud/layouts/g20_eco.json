@@ -186,21 +186,29 @@
     34
    ],
    "hole": [
-    706,
-    110,
-    508,
-    440
+    600,
+    100,
+    720,
+    460
    ],
    "holeWhen": "mapUp",
    "holeInset": 0,
-   "holeOval": 0,
+   "holeOval": -100,
    "class": "content",
    "band": [
     61,
     220,
     192
    ],
-   "holeRadius": 32
+   "holeRadius": 60,
+   "speedMax": 260,
+   "rpmMax": 7000,
+   "ticks": [
+    13,
+    2,
+    7,
+    2
+   ]
   },
   {
    "id": "spd_us0",
@@ -214,7 +222,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us1",
@@ -228,7 +237,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us2",
@@ -242,7 +252,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us3",
@@ -256,7 +267,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us4",
@@ -270,7 +282,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us5",
@@ -284,7 +297,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us6",
@@ -298,7 +312,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us7",
@@ -312,7 +327,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us8",
@@ -326,7 +342,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us9",
@@ -340,7 +357,8 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_us10",
@@ -354,13 +372,14 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "units=us"
+   "toggle": "units=us",
+   "conn": 2
   },
   {
    "id": "spd_km0",
    "type": "text",
    "z": 5,
-   "x": 375,
+   "x": 374,
    "y": 566,
    "w": 110,
    "h": 27,
@@ -368,167 +387,209 @@
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
    "id": "spd_km1",
    "type": "text",
    "z": 5,
-   "x": 263,
+   "x": 278,
    "y": 566,
    "w": 110,
    "h": 27,
-   "text": "30",
+   "text": "20",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
    "id": "spd_km2",
    "type": "text",
    "z": 5,
-   "x": 184,
-   "y": 538,
+   "x": 208,
+   "y": 552,
+   "w": 110,
+   "h": 27,
+   "text": "40",
+   "font": "s_scale",
+   "color": "fg",
+   "align": "center",
+   "toggle": "!units=us",
+   "conn": 2
+  },
+  {
+   "id": "spd_km3",
+   "type": "text",
+   "z": 5,
+   "x": 151,
+   "y": 505,
    "w": 110,
    "h": 27,
    "text": "60",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
-  },
-  {
-   "id": "spd_km3",
-   "type": "text",
-   "z": 5,
-   "x": 128,
-   "y": 467,
-   "w": 110,
-   "h": 27,
-   "text": "90",
-   "font": "s_scale",
-   "color": "fg",
-   "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
    "id": "spd_km4",
    "type": "text",
    "z": 5,
+   "x": 113,
+   "y": 435,
+   "w": 110,
+   "h": 27,
+   "text": "80",
+   "font": "s_scale",
+   "color": "fg",
+   "align": "center",
+   "toggle": "!units=us",
+   "conn": 2
+  },
+  {
+   "id": "spd_km5",
+   "type": "text",
+   "z": 5,
    "x": 100,
-   "y": 380,
+   "y": 359,
+   "w": 110,
+   "h": 27,
+   "text": "100",
+   "font": "s_scale",
+   "color": "fg",
+   "align": "center",
+   "toggle": "!units=us",
+   "conn": 2
+  },
+  {
+   "id": "spd_km6",
+   "type": "text",
+   "z": 5,
+   "x": 116,
+   "y": 283,
    "w": 110,
    "h": 27,
    "text": "120",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
-   "id": "spd_km5",
+   "id": "spd_km7",
    "type": "text",
    "z": 5,
-   "x": 112,
-   "y": 290,
+   "x": 156,
+   "y": 222,
    "w": 110,
    "h": 27,
-   "text": "150",
+   "text": "140",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
-   "id": "spd_km6",
+   "id": "spd_km8",
    "type": "text",
    "z": 5,
-   "x": 162,
-   "y": 215,
+   "x": 224,
+   "y": 164,
+   "w": 110,
+   "h": 27,
+   "text": "160",
+   "font": "s_scale",
+   "color": "fg",
+   "align": "center",
+   "toggle": "!units=us",
+   "conn": 2
+  },
+  {
+   "id": "spd_km9",
+   "type": "text",
+   "z": 5,
+   "x": 299,
+   "y": 125,
    "w": 110,
    "h": 27,
    "text": "180",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
-   "id": "spd_km7",
+   "id": "spd_km10",
    "type": "text",
    "z": 5,
-   "x": 243,
-   "y": 151,
+   "x": 383,
+   "y": 103,
    "w": 110,
    "h": 27,
-   "text": "210",
+   "text": "200",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
-   "id": "spd_km8",
+   "id": "spd_km11",
    "type": "text",
    "z": 5,
-   "x": 335,
-   "y": 113,
+   "x": 479,
+   "y": 88,
+   "w": 110,
+   "h": 27,
+   "text": "220",
+   "font": "s_scale",
+   "color": "fg",
+   "align": "center",
+   "toggle": "!units=us",
+   "conn": 2
+  },
+  {
+   "id": "spd_km12",
+   "type": "text",
+   "z": 5,
+   "x": 572,
+   "y": 77,
    "w": 110,
    "h": 27,
    "text": "240",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
-   "id": "spd_km9",
+   "id": "spd_km13",
    "type": "text",
    "z": 5,
-   "x": 443,
-   "y": 93,
-   "w": 110,
-   "h": 27,
-   "text": "270",
-   "font": "s_scale",
-   "color": "fg",
-   "align": "center",
-   "toggle": "!units=us"
-  },
-  {
-   "id": "spd_km10",
-   "type": "text",
-   "z": 5,
-   "x": 555,
-   "y": 79,
-   "w": 110,
-   "h": 27,
-   "text": "300",
-   "font": "s_scale",
-   "color": "fg",
-   "align": "center",
-   "toggle": "!units=us"
-  },
-  {
-   "id": "spd_km11",
-   "type": "text",
-   "z": 5,
-   "x": 669,
+   "x": 671,
    "y": 70,
    "w": 110,
    "h": 27,
-   "text": "330",
+   "text": "260",
    "font": "s_scale",
    "color": "fg",
    "align": "center",
-   "toggle": "!units=us"
+   "toggle": "!units=us",
+   "conn": 2
   },
   {
    "id": "rpm0",
    "type": "text",
    "z": 5,
-   "x": 1435,
+   "x": 1436,
    "y": 566,
    "w": 110,
    "h": 27,
@@ -541,8 +602,8 @@
    "id": "rpm1",
    "type": "text",
    "z": 5,
-   "x": 1578,
-   "y": 561,
+   "x": 1595,
+   "y": 555,
    "w": 110,
    "h": 27,
    "text": "1",
@@ -554,8 +615,8 @@
    "id": "rpm2",
    "type": "text",
    "z": 5,
-   "x": 1668,
-   "y": 491,
+   "x": 1690,
+   "y": 452,
    "w": 110,
    "h": 27,
    "text": "2",
@@ -567,8 +628,8 @@
    "id": "rpm3",
    "type": "text",
    "z": 5,
-   "x": 1710,
-   "y": 368,
+   "x": 1705,
+   "y": 313,
    "w": 110,
    "h": 27,
    "text": "3",
@@ -580,8 +641,8 @@
    "id": "rpm4",
    "type": "text",
    "z": 5,
-   "x": 1677,
-   "y": 250,
+   "x": 1624,
+   "y": 194,
    "w": 110,
    "h": 27,
    "text": "4",
@@ -593,8 +654,8 @@
    "id": "rpm5",
    "type": "text",
    "z": 5,
-   "x": 1578,
-   "y": 158,
+   "x": 1488,
+   "y": 117,
    "w": 110,
    "h": 27,
    "text": "5",
@@ -606,8 +667,8 @@
    "id": "rpm6",
    "type": "text",
    "z": 5,
-   "x": 1450,
-   "y": 108,
+   "x": 1320,
+   "y": 86,
    "w": 110,
    "h": 27,
    "text": "6",
@@ -619,24 +680,11 @@
    "id": "rpm7",
    "type": "text",
    "z": 5,
-   "x": 1297,
-   "y": 84,
-   "w": 110,
-   "h": 27,
-   "text": "7",
-   "font": "s_scale",
-   "color": "fg",
-   "align": "center"
-  },
-  {
-   "id": "rpm8",
-   "type": "text",
-   "z": 5,
-   "x": 1141,
+   "x": 1139,
    "y": 70,
    "w": 110,
    "h": 27,
-   "text": "8",
+   "text": "7",
    "font": "s_scale",
    "color": "fg",
    "align": "center"
@@ -652,7 +700,8 @@
    "text": "{{speed}}",
    "font": "s_speed",
    "color": "fg",
-   "align": "right"
+   "align": "right",
+   "conn": 2
   },
   {
    "id": "speed_unit",
@@ -665,7 +714,8 @@
    "text": "{{u:speedLc}}",
    "font": "s_unit",
    "color": "dim",
-   "align": "left"
+   "align": "left",
+   "conn": 2
   },
   {
    "id": "gear",
@@ -993,7 +1043,8 @@
    "text": "{{limit}}",
    "font": "s_unit",
    "color": "fg",
-   "align": "center"
+   "align": "center",
+   "conn": 2
   },
   {
    "id": "cruise_l",
@@ -1006,7 +1057,8 @@
    "text": "{{cruiseUc}}",
    "font": "s_label",
    "color": "dim",
-   "align": "left"
+   "align": "left",
+   "conn": 2
   },
   {
    "id": "cruise_v",
@@ -1019,7 +1071,8 @@
    "text": "{{cruiseTxt}}",
    "font": "s_unit",
    "color": "fg",
-   "align": "left"
+   "align": "left",
+   "conn": 2
   },
   {
    "id": "cons_l",
