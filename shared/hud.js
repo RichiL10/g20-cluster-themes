@@ -360,6 +360,7 @@ function mediaText(v) {
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
 const CONS_BARS = 20;              // G20 Cluster: the consumption chart's bars (one a km, shaders.js g20x)
+const FUEL_WIN_MS = 3000;          // G20 Cluster: the instant consumption's average over the injection counter
 const LIMIT_HOLD_MS = 120000;      // G20 Cluster: a speed limit sign is shown this long after the camera last sent it
 
 /** A member of a SOME/IP struct, at its top or one level down (the car nests some of them). */
@@ -764,7 +765,21 @@ class HudApp {
         // G20 Cluster: the board computer's average and trip, cruise control, the camera's speed limit, and the chart of
         // the average sampled once a km (kept in <data>/consumption.json, so a restart keeps the bars)
         this.consAvg = null;            // l/100 km, trip 1
-        this.tripKm = null;             // the board computer's trip distance, km
+        this.bcKm = null;               // the board computer's trip distance, km ({{trip}}; this.tripKm is this drive's)
+        this.bcTime = null;             // its driving time { h, m }
+        // the instant consumption (_fuelFeed): the injection counter, its last 3 s and the litres a count learned
+        this.fuelLast = null;
+        this.fuelCount = 0;
+        this.fuelWin = [];
+        this.fuelAnchor = null;
+        this.fuelFile = path.join(this.ctx.dataDir || '.', 'fuel.json');
+        this.fuelKs = [];
+        this.fuelK = null;
+        try {
+            const j = JSON.parse(fs.readFileSync(this.fuelFile, 'utf8'));
+            if (Array.isArray(j.ks)) this.fuelKs = j.ks.filter((k) => isNum(k) && k > 0).slice(-9);
+            if (isNum(j.k) && j.k > 0) this.fuelK = j.k;
+        } catch (e) { /* not learned yet */ }
         this.cruise = null;             // { active, speed } or null
         this.limit = null;              // km/h, or null with no sign
         this.limitAt = 0;
@@ -788,9 +803,11 @@ class HudApp {
                 },
                 // G20 Cluster: the board computer's trip 1 average consumption (tenths, in the unit the board computer
                 // shows; only l/100 km is used) and its trip distance (km); 65535 = none
-                statusBordcomputerAverage: (v) => { this._cruiseLog('BCAverage', v); this._consAvgFeed(v); },
+                statusBordcomputerAverage: (v) => { this._cruiseLog('BCAverage', v); this._consAvgFeed(v); this._fuelLearn(); },
                 statusBordcomputerTravelData: (v) => { this._cruiseLog('BCTravel', v); this._tripFeed(v); },
             },
+            // G20 Cluster: the engine's fuel injection counter, for the instant consumption (_fuelFeed)
+            'de.bmw.infotainment.vehicle.CDS2': { statusInjectionVolume: (v) => this._fuelFeed(v) },
             // G20 Cluster: cruise control as the factory cluster shows it: its set speed and whether it regulates
             'de.bmw.infotainment.displaydata.DisplayDataServer2': {
                 functionalLibraryData: (v) => { this._cruiseLog('DDS2', v); this._cruiseFeed(v); },
@@ -923,11 +940,79 @@ class HudApp {
         this._consSample();
     }
 
-    /** G20 Cluster: KombiIF.statusBordcomputerTravelData.wayPassed, the trip distance in km. */
+    /**
+     * G20 Cluster: KombiIF.statusBordcomputerTravelData: wayPassed, the trip distance in km, and rideDurationHours /
+     * rideDurationMinutes, the trip's driving time (live_data, MIT); 65535 = none.
+     */
     _tripFeed(v) {
-        const km = memberOf(v, 'wayPassed');
-        this.tripKm = isNum(km) && km >= 0 && km < 65535 ? km : null;
+        const km = memberOf(v, 'wayPassed'), h = memberOf(v, 'rideDurationHours'), m = memberOf(v, 'rideDurationMinutes');
+        this.bcKm = isNum(km) && km >= 0 && km < 65535 ? km : null;
+        this.bcTime = isNum(h) && isNum(m) && h >= 0 && h < 65535 && m >= 0 && m < 60 ? { h, m } : null;
         this._consSample();
+        this._fuelLearn();
+    }
+
+    /**
+     * G20 Cluster: the instant consumption. CDS2.statusInjectionVolume.injectionVolumeFuelEngine is a 16-bit counter
+     * that grows with the fuel the engine injects (live_data, MIT). Its rate over the last 3 s, times the litres per
+     * count, is the fuel flow; over the speed, l/100 km. The litres per count are learned from the board computer.
+     */
+    _fuelFeed(v) {
+        const raw = memberOf(v, 'injectionVolumeFuelEngine'), t = Date.now();
+        if (!isNum(raw)) return;
+        if (!this.fuelSeen) { this.fuelSeen = true; this._cruiseLog('Injection', v); }
+        const L = this.fuelLast;
+        this.fuelLast = { raw, t };
+        if (!L || t <= L.t) return;
+        const d = (raw - L.raw + 65536) % 65536, dt = t - L.t;
+        if (dt > 5000 || d > 40000) { this.fuelWin = []; this.fuelAnchor = null; return; }   // a gap: counts were lost
+        this.fuelCount += d;
+        this.fuelWin.push([t, this.fuelCount]);
+        while (this.fuelWin.length > 2 && t - this.fuelWin[0][0] > FUEL_WIN_MS) this.fuelWin.shift();
+    }
+
+    /** Counts a second over the last FUEL_WIN_MS, 0 when the counter stood still for 3 s (engine off), else null. */
+    _fuelRate() {
+        const now = Date.now(), W = this.fuelWin;
+        if (!this.fuelLast) return null;
+        if (now - this.fuelLast.t > 3000) return 0;
+        if (W.length < 2 || W[W.length - 1][0] - W[0][0] < 1000) return null;
+        return (W[W.length - 1][1] - W[0][1]) / (W[W.length - 1][0] - W[0][0]) * 1000;
+    }
+
+    /**
+     * Litres per count, from the board computer: from a starting point (trip km, average, counts) the fuel it has
+     * used since is (average x km - average0 x km0) / 100. Taken once its rounding (0.1 l/100 km, 1 km) is under 4 %
+     * of that, then the next stretch starts; the middle of the last 9 is kept in <data>/fuel.json.
+     */
+    _fuelLearn() {
+        const km = this.bcKm, avg = this.consAvg, a = this.fuelAnchor;
+        if (!isNum(km) || !isNum(avg) || !this.fuelLast) return;
+        const here = { km, avg, n: this.fuelCount };
+        if (!a || km < a.km) { this.fuelAnchor = here; return; }
+        const litres = (avg * km - a.avg * a.km) / 100;
+        const err = (0.05 * (km + a.km) + 0.5 * (avg + a.avg)) / 100;
+        const n = this.fuelCount - a.n;
+        if (!(n > 0) || !(litres > 0) || err > litres * 0.04) return;
+        this.fuelKs.push(litres / n);
+        if (this.fuelKs.length > 9) this.fuelKs.shift();
+        const s = this.fuelKs.slice().sort((x, y) => x - y);
+        this.fuelK = s[Math.floor(s.length / 2)];
+        this.fuelAnchor = here;
+        this.log.info('instant consumption: ' + litres.toFixed(2) + ' l over ' + n + ' counts, ' + this.fuelK.toPrecision(4) + ' l a count');
+        try {
+            const tmp = this.fuelFile + '.tmp';
+            fs.writeFileSync(tmp, JSON.stringify({ k: this.fuelK, ks: this.fuelKs }));
+            fs.renameSync(tmp, this.fuelFile);
+        } catch (e) { /* learned again next time */ }
+    }
+
+    /** l/100 km now, or null (not learned yet, no counter, under 5 km/h). Demo: 8.4. */
+    _consNow() {
+        if (this._g20Demo()) return 8.4;
+        const r = this._fuelRate(), sp = this._raw('speed');
+        if (!isNum(r) || !this.fuelK || !isNum(sp) || sp < 5) return null;
+        return Math.min(99.9, r * this.fuelK * 3600 / sp * 100);
     }
 
     /**
@@ -935,7 +1020,7 @@ class HudApp {
      * (fewer km than the last bar) starts the chart again.
      */
     _consSample() {
-        const km = this.tripKm, avg = this.consAvg;
+        const km = this.bcKm, avg = this.consAvg;
         if (!isNum(km) || !isNum(avg)) return;
         const whole = Math.floor(km);
         if (isNum(this.consKm) && whole < this.consKm) { this.consHist = []; this.consKm = null; }
@@ -1978,7 +2063,12 @@ class HudApp {
             // G20 Cluster: the board computer's average (l/100 km), the trip, cruise control and the speed limit;
             // empty (not "--") where a theme should show nothing at all while the car has no value
             case 'consAvg': { const v = this._consAvgNow(); return isNum(v) ? v.toFixed(1) : '--'; }
-            case 'trip': { const v = isNum(this.tripKm) ? this.tripKm : this._g20Demo() ? 38 : null; return isNum(v) ? String(Math.floor(us ? v * 0.621371 : v)) : '--'; }
+            case 'trip': { const v = isNum(this.bcKm) ? this.bcKm : this._g20Demo() ? 38 : null; return isNum(v) ? String(Math.floor(us ? v * 0.621371 : v)) : '--'; }
+            case 'tripTime': {          // the trip's driving time, h:mm
+                const t = this.bcTime || (this._g20Demo() ? { h: 0, m: 42 } : null);
+                return t ? t.h + ':' + String(t.m).padStart(2, '0') : '--';
+            }
+            case 'consNow': { const v = this._consNow(); return isNum(v) ? v.toFixed(1) : '--'; }
             case 'cruise': {
                 const c = this.cruise || (this._g20Demo() ? { active: true, speed: 90 } : null);
                 return c && isNum(c.speed) ? String(Math.round(us ? c.speed * 0.621371 : c.speed)) : '';

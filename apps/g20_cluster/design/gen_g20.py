@@ -127,39 +127,43 @@ def build(key, mode):
             w['ticks'] = [SPEED_MAX // SPEED_STEP, 2, RPM_MAX // 1000, 2]
         ws.append(w)
 
-    # Layout in four groups, each in its own space (G20 Cluster 0.1.5):
-    #   left scale, under the speed: speed limit and cruise, then the consumption chart of the last 20 km
-    #   right of the gear (where BMW's black box shows only until the first gear change): the trip and the average
-    #   right scale, under the gear: coolant
+    # Layout (G20 Cluster 0.1.7): few things, each with room round it
+    #   left scale, under the speed: the speed limit ring with cruise control beside it, then coolant
+    #   right of the gear (where BMW's black box shows only until the first gear change): the trip, km and time
+    #   right scale, under the gear: the consumption block, instant and average, the chart of the last 20 km under
     #   the middle: the map alone, down to the bottom line
     # Fonts (ink heights measured from the atlases): labels in s_label, BMW's capitals (22 px), values in s_val (digits
     # 22 px), units in s_unit (18 px capitals). Box widths fit the longest value each shows (tools/audit.py).
 
-    # one effect layer: the consumption chart and the speed limit ring (shaders.js g20x)
-    ws.append({'id': 'g20x', 'type': 'g20x', 'class': 'content', 'z': 4, 'x': 256, 'y': 400, 'w': 984, 'h': 256, 'conn': 1,
-               'bars': [280, 512, 290, 36], 'range': [0, 15], 'ring': [300, 436, 32],
+    # one effect layer: the consumption chart (right) and the speed limit ring (left) (shaders.js g20x)
+    ws.append({'id': 'g20x', 'type': 'g20x', 'class': 'content', 'z': 4, 'x': 256, 'y': 400, 'w': 1440, 'h': 160, 'conn': 1,
+               'bars': [1240, 528, 300, 28], 'range': [0, 15], 'ring': [306, 452, 34],
                'barColor': [52, 62, 76], 'highColor': [110, 52, 52], 'lastColor': mode['band']})
 
-    # under the speed: the speed limit in its ring (g20x draws the ring, r 32 round 300, 436) and cruise control
-    ws.append(text('limit', 270, 422, 60, 29, '{{limit}}', 's_unit', 'fg', 'center'))
-    ws.append(text('cruise_l', 345, 422, 92, 29, '{{cruiseUc}}', 's_label', 'dim'))
-    ws.append(text('cruise_v', 444, 422, 186, 29, '{{cruiseTxt}}', 's_unit', 'fg', 'left'))
+    # under the speed: the speed limit in its ring (g20x draws it, r 34 round 306, 452), cruise control beside it
+    ws.append(text('limit', 276, 438, 60, 29, '{{limit}}', 's_unit', 'fg', 'center'))
+    ws.append(text('cruise_l', 360, 422, 120, 29, '{{cruiseUc}}', 's_label', 'dim'))
+    ws.append(text('cruise_v', 360, 454, 200, 29, '{{cruiseTxt}}', 's_unit', 'fg', 'left'))
+    # then coolant
+    ws.append(text('water_l', 276, 506, 96, 29, 'ACQUA', 's_label', 'dim'))
+    ws.append(text('water_v', 376, 508, 84, 26, '{{coolant}}', 's_val', 'fg', 'right'))
+    ws.append(text('water_u', 466, 506, 34, 29, '{{u:temp}}', 's_unit', 'dim'))
 
-    # the chart of the last 20 km, with its title
-    ws.append(text('cons_l', 280, 474, 120, 29, 'CONSUMO', 's_label', 'dim'))
-    ws.append(text('cons_u', 404, 474, 150, 29, 'ultimi 20 km', 's_unit', 'dim'))
-
-    # right of the gear: the trip, its distance over the board computer's average consumption
+    # right of the gear: the trip, its km over its driving time
     ws.append(text('trip_l', 1440, 294, 120, 29, 'VIAGGIO', 's_label', 'dim'))
     ws.append(text('trip_v', 1420, 330, 112, 26, '{{trip}}', 's_val', 'fg', 'right'))
     ws.append(text('trip_u', 1540, 328, 40, 29, '{{u:distLc}}', 's_unit', 'dim'))
-    ws.append(text('trip_cv', 1420, 364, 112, 26, '{{consAvg}}', 's_val', 'fg', 'right'))
-    ws.append(text('trip_cu', 1540, 362, 98, 29, 'l/100 km', 's_unit', 'dim'))
+    ws.append(text('trip_tv', 1408, 364, 124, 26, '{{tripTime}}', 's_val', 'fg', 'right'))
+    ws.append(text('trip_tu', 1540, 362, 40, 29, 'h', 's_unit', 'dim'))
 
-    # under the gear: coolant, on the consumption title's line
-    ws.append(text('water_l', 1236, 474, 96, 29, 'ACQUA', 's_label', 'dim'))
-    ws.append(text('water_v', 1336, 476, 84, 26, '{{coolant}}', 's_val', 'fg', 'right'))
-    ws.append(text('water_u', 1424, 474, 34, 29, '{{u:temp}}', 's_unit', 'dim'))
+    # under the gear: the consumption block, instant over average, the chart of the last 20 km under them
+    ws.append(text('cons_nl', 1236, 456, 120, 29, 'ADESSO', 's_label', 'dim'))
+    ws.append(text('cons_nv', 1350, 458, 96, 26, '{{consNow}}', 's_val', 'fg', 'right'))
+    ws.append(text('cons_nu', 1454, 456, 98, 29, 'l/100 km', 's_unit', 'dim'))
+    ws.append(text('cons_al', 1236, 490, 120, 29, 'MEDIA', 's_label', 'dim'))
+    ws.append(text('cons_av', 1350, 492, 96, 26, '{{consAvg}}', 's_val', 'fg', 'right'))
+    ws.append(text('cons_au', 1454, 490, 98, 29, 'l/100 km', 's_unit', 'dim'))
+    ws.append(text('cons_cu', 1552, 526, 70, 29, '20 km', 's_unit', 'dim'))
 
     # now playing (HmiMediaState), in the top middle between the scales' top lines (x 742 / 1178) and above the map
     # window (y 110); empty while nothing plays. Sport: one line under turbo, the G-meter keeps its place
@@ -177,7 +181,7 @@ def build(key, mode):
         ws.append({'id': 'gmeter', 'type': 'gmeter', 'class': 'content', 'z': 4, 'x': 1012, 'y': 24, 'w': 116, 'h': 116, 'conn': 1})
     # the left scale's texts on their own connection (8 layers each), so the texts pack into small sheets and the
     # theme stays well inside cluster-render's 16 MiB of pixel memory
-    left = ('spd_', 'speed', 'limit', 'cruise')
+    left = ('spd_', 'speed', 'limit', 'cruise', 'water')
     for w in ws:
         if w['type'] in ('text', 'icon') and w['id'].startswith(left):
             w['conn'] = 2
